@@ -1,5 +1,16 @@
-# PDF Shield — Digital Signature System
-## Information Security Lab Mini Project
+# PDF Shield - Digital Signature System
+### Information Security Lab Mini Project
+
+## Problem Statement: 
+
+In today’s digital world, PDF documents are widely used for sharing important information such as reports, certificates, and legal documents. However, these documents can be easily modified without detection, leading to serious issues like fraud, data tampering, and identity misuse.
+
+There is a need for a secure system that can:
+- Ensure that a document has not been altered after creation.
+- Verify the identity of the sender.
+- Provide a reliable mechanism to detect tampering.
+
+This project aims to solve these problems by implementing a digital signature-based verification system using ECDSA and hashing techniques.
 
 ---
 
@@ -26,7 +37,6 @@ pip install flask cryptography
 
 ```bash
 python app.py
-# Open http://localhost:5000
 ```
 
 ---
@@ -37,7 +47,7 @@ python app.py
 
 python test_my_module.py
 
-# Test the full integrated system
+#Testing of full integrated system
 python test_integration.py
 ```
 
@@ -56,18 +66,18 @@ python test_integration.py
 
 ```
 pdf_shield/
-├── ecdsa_module.py       ← Person 1
-├── sha_module.py         ← Person 2
+├── ecdsa_module.py 
+├── sha_module.py  
 ├── static/
-│   └── index.html        ← Person 3
-├── app.py                ← Person 4
-├── database.py           ← Person 4
-├── test_my_module.py     ← Person 1 (unit tests)
-├── test_integration.py   ← Person 4 (integration tests)
+│   └── index.html  
+├── app.py      
+├── database.py    
+├── test_my_module.py   
+├── test_integration.py  
 ├── requirements.txt
-├── uploads/              ← auto-created
-├── signatures/           ← auto-created
-├── keys/                 ← auto-created
-└── database/             ← auto-created
+├── uploads/           
+├── signatures/      
+├── keys/            
+└── database/          
     └── signatures.db
 ```
