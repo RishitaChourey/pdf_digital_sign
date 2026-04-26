@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PDF Shield — Digital Signature System</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:       #0a0c10;
+    --surface:  #111318;
+    --card:     #161a22;
+    --border:   #1e2430;
+    --accent:   #4f8ef7;
+    --accent2:  #7c3aed;
+    --green:    #10b981;
+    --red:      #ef4444;
+    --amber:    #f59e0b;
+    --text:     #e2e8f0;
+    --muted:    #64748b;
+    --mono:     'JetBrains Mono', monospace;
+    --sans:     'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(79,142,247,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(79,142,247,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative; z-index: 10;
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 60px;
+    background: rgba(10,12,16,0.95);
+    backdrop-filter: blur(12px);
+  }
+
+  .logo {
+    font-size: 1.1rem; font-weight: 800; letter-spacing: -0.02em;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .logo-icon {
+    width: 28px; height: 28px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+
+  nav { display: flex; gap: 4px; }
+  nav button {
+    background: none; border: none; color: var(--muted);
+    font-family: var(--sans); font-size: 0.85rem; font-weight: 600;
+    padding: 6px 14px; border-radius: 6px; cursor: pointer;
+    transition: all .15s;
+  }
+  nav button:hover { background: var(--surface); color: var(--text); }
+  nav button.active { background: var(--surface); color: var(--accent); }
+
+  /* ── LAYOUT ── */
+  main {
+    position: relative; z-index: 1;
+    max-width: 1100px; margin: 0 auto;
+    padding: 2rem 1.5rem;
+  }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ── STATS BAR ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px; margin-bottom: 2rem;
+  }
+
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+  }
+  .stat-label {
+    font-size: 0.72rem; font-weight: 600; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 6px;
+  }
+  .stat-value {
+    font-size: 1.8rem; font-weight: 800; letter-spacing: -0.03em;
+    font-family: var(--mono);
+  }
+  .stat-value.accent { color: var(--accent); }
+  .stat-value.green  { color: var(--green);  }
+  .stat-value.red    { color: var(--red);    }
+  .stat-value.amber  { color: var(--amber);  }
+
+  /* ── TWO-COLUMN LAYOUT ── */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+  }
+  .card-title {
+    font-size: 0.75rem; font-weight: 700; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--muted);
+    margin-bottom: 1.25rem;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card-title span {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); display: inline-block;
+  }
+
+  /* ── DROP ZONE ── */
+  .dropzone {
+    border: 1.5px dashed var(--border);
+    border-radius: 10px;
+    padding: 2rem 1.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all .2s;
+    margin-bottom: 1rem;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--accent); background: rgba(79,142,247,0.04); }
+  .dropzone input { display: none; }
+  .dropzone-icon { font-size: 2rem; margin-bottom: 8px; }
+  .dropzone-text { font-size: 0.85rem; color: var(--muted); }
+  .dropzone-text strong { color: var(--text); }
+  .file-chosen {
+    margin-top: 8px; padding: 6px 12px;
+    background: rgba(79,142,247,0.1); border-radius: 6px;
+    font-size: 0.8rem; font-family: var(--mono); color: var(--accent);
+    display: none;
+  }
+
+  /* ── BUTTONS ── */
+  .btn {
+    width: 100%; padding: 11px;
+    border: none; border-radius: 8px;
+    font-family: var(--sans); font-size: 0.9rem; font-weight: 700;
+    cursor: pointer; transition: all .15s;
+    letter-spacing: 0.02em;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: #6ba3ff; transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    margin-top: 8px;
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-disabled { opacity: .4; cursor: not-allowed; }
+
+  /* ── RESULT PANEL ── */
+  .result-panel {
+    margin-top: 1rem;
+    border-radius: 10px; padding: 1.25rem;
+    display: none; border: 1px solid transparent;
+  }
+  .result-panel.valid    { background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.3); }
+  .result-panel.invalid  { background: rgba(239,68,68,0.08);  border-color: rgba(239,68,68,0.3);  }
+  .result-panel.tampered { background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.3); }
+  .result-panel.info     { background: rgba(79,142,247,0.08); border-color: rgba(79,142,247,0.3); }
+
+  .result-title {
+    font-size: 1rem; font-weight: 700; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .result-title.valid    { color: var(--green); }
+  .result-title.invalid  { color: var(--red);   }
+  .result-title.tampered { color: var(--amber);  }
+  .result-title.info     { color: var(--accent); }
+
+  .result-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 5px 0; border-bottom: 1px solid var(--border);
+    font-size: 0.82rem;
+  }
+  .result-row:last-child { border-bottom: none; }
+  .result-row label { color: var(--muted); font-weight: 600; }
+  .result-row value { font-family: var(--mono); font-size: 0.78rem; color: var(--text); }
+  .pill {
+    padding: 2px 10px; border-radius: 99px;
+    font-size: 0.72rem; font-weight: 700; letter-spacing: .05em;
+  }
+  .pill-green  { background: rgba(16,185,129,0.15); color: var(--green); }
+  .pill-red    { background: rgba(239,68,68,0.15);  color: var(--red);   }
+  .pill-amber  { background: rgba(245,158,11,0.15); color: var(--amber); }
+
+  /* ── STEPS (key generation) ── */
+  .step {
+    display: flex; gap: 14px; align-items: flex-start;
+    padding: 12px 0; border-bottom: 1px solid var(--border);
+  }
+  .step:last-child { border-bottom: none; }
+  .step-num {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--surface); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.75rem; font-weight: 700; color: var(--muted);
+    flex-shrink: 0;
+  }
+  .step-num.done { background: rgba(16,185,129,0.15); border-color: var(--green); color: var(--green); }
+  .step-body { flex: 1; }
+  .step-title { font-size: 0.88rem; font-weight: 700; margin-bottom: 2px; }
+  .step-desc  { font-size: 0.78rem; color: var(--muted); }
+
+  /* ── HISTORY TABLE ── */
+  .history-table {
+    width: 100%; border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+  .history-table th {
+    text-align: left; padding: 8px 12px;
+    font-size: 0.7rem; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  .history-table td {
+    padding: 10px 12px; border-bottom: 1px solid var(--border);
+    font-family: var(--mono); font-size: 0.78rem;
+    vertical-align: middle;
+  }
+  .history-table tr:last-child td { border-bottom: none; }
+  .history-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  /* ── LOADER ── */
+  .loader {
+    display: inline-block; width: 14px; height: 14px;
+    border: 2px solid rgba(79,142,247,0.3);
+    border-top-color: var(--accent);
+    border-radius: 50%; animation: spin .7s linear infinite;
+    vertical-align: middle; margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── SECTION HEADER ── */
+  .section-header {
+    margin-bottom: 1.5rem;
+  }
+  .section-header h2 {
+    font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em;
+    margin-bottom: 4px;
+  }
+  .section-header p { font-size: 0.85rem; color: var(--muted); }
+
+  /* ── FULL WIDTH CARD ── */
+  .full-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem;
+  }
+
+  /* Dark mode toggle */
+  .mode-badge {
+    font-size: 0.72rem; font-weight: 600; letter-spacing: .06em;
+    padding: 4px 10px; border-radius: 6px;
+    background: rgba(79,142,247,0.1); color: var(--accent);
+    border: 1px solid rgba(79,142,247,0.2);
+  }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .two-col    { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🔐</div>
+    PDF Shield
+  </div>
+  <nav>
+    <button class="active" onclick="showPage('sign',this)">Sign</button>
+    <button onclick="showPage('verify',this)">Verify</button>
+    <button onclick="showPage('keygen',this)">Keys</button>
+    <button onclick="showPage('history',this)">History</button>
+  </nav>
+  <div class="mode-badge">ECDSA · P-256</div>
+</header>
+
+<main>
+
+  <!-- ── STATS BAR (shown on all pages) ── -->
+  <div class="stats-grid" id="statsBar">
+    <div class="stat-card">
+      <div class="stat-label">Total Actions</div>
+      <div class="stat-value accent" id="st-total">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">PDFs Signed</div>
+      <div class="stat-value green" id="st-signed">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Verified</div>
+      <div class="stat-value accent" id="st-verified">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Tampered</div>
+      <div class="stat-value red" id="st-tampered">—</div>
+    </div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════ -->
+  <!-- PAGE: SIGN                            -->
+  <!-- ══════════════════════════════════════ -->
+  <div class="page active" id="page-sign">
+    <div class="section-header">
+      <h2>Sign a PDF</h2>
+      <p>Upload a document to digitally sign it with your ECDSA private key.</p>
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title"><span></span>Upload Document</div>
+
+        <div class="dropzone" id="signDrop" onclick="document.getElementById('signFile').click()"
+             ondragover="event.preventDefault();this.classList.add('drag')"
+             ondragleave="this.classList.remove('drag')"
+             ondrop="handleDrop(event,'signFile','signFileName')">
+          <input type="file" id="signFile" accept=".pdf"
+                 onchange="showFileName('signFile','signFileName')"/>
+          <div class="dropzone-icon">📄</div>
+          <div class="dropzone-text"><strong>Click to upload</strong> or drag & drop</div>
+          <div class="dropzone-text">PDF files only</div>
+          <div class="file-chosen" id="signFileName"></div>
+        </div>
+
+        <button class="btn btn-primary" onclick="doSign()">
+          Sign Document
+        </button>
+
+        <div class="result-panel info" id="signResult">
+          <div class="result-title info" id="signResultTitle"></div>
+          <div id="signResultBody"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span></span>How Signing Works</div>
+        <div class="step">
+          <div class="step-num" id="stp1">1</div>
+          <div class="step-body">
+            <div class="step-title">Hash the PDF</div>
+            <div class="step-desc">Person 2's SHA-256 module reads every byte of your PDF and produces a 256-bit fingerprint.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num" id="stp2">2</div>
+          <div class="step-body">
+            <div class="step-title">Sign with ECDSA</div>
+            <div class="step-desc">Person 1's ECDSA module uses your private key to sign the hash. The signature is ~70 bytes.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num" id="stp3">3</div>
+          <div class="step-body">
+            <div class="step-title">Save Signature Bundle</div>
+            <div class="step-desc">Person 4's backend saves a JSON file containing the hash, signature, and your public key.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num" id="stp4">4</div>
+          <div class="step-body">
+            <div class="step-title">Log to Database</div>
+            <div class="step-desc">Person 4's database records this action in the history log.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════ -->
+  <!-- PAGE: VERIFY                          -->
+  <!-- ══════════════════════════════════════ -->
+  <div class="page" id="page-verify">
+    <div class="section-header">
+      <h2>Verify a PDF</h2>
+      <p>Upload a PDF and its signature file to check integrity and authenticity.</p>
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title"><span></span>Upload PDF</div>
+        <div class="dropzone" onclick="document.getElementById('verifyFile').click()"
+             ondragover="event.preventDefault();this.classList.add('drag')"
+             ondragleave="this.classList.remove('drag')"
+             ondrop="handleDrop(event,'verifyFile','verifyFileName')">
+          <input type="file" id="verifyFile" accept=".pdf"
+                 onchange="showFileName('verifyFile','verifyFileName')"/>
+          <div class="dropzone-icon">📄</div>
+          <div class="dropzone-text"><strong>Click to upload</strong> PDF to verify</div>
+          <div class="file-chosen" id="verifyFileName"></div>
+        </div>
+
+        <div class="card-title" style="margin-top:1rem"><span></span>Upload Signature File (.json)</div>
+        <div class="dropzone" onclick="document.getElementById('verifySig').click()"
+             ondragover="event.preventDefault();this.classList.add('drag')"
+             ondragleave="this.classList.remove('drag')"
+             ondrop="handleDrop(event,'verifySig','verifySigName')">
+          <input type="file" id="verifySig" accept=".json"
+                 onchange="showFileName('verifySig','verifySigName')"/>
+          <div class="dropzone-icon">🔏</div>
+          <div class="dropzone-text"><strong>Click to upload</strong> signature JSON</div>
+          <div class="file-chosen" id="verifySigName"></div>
+        </div>
+
+        <button class="btn btn-primary" onclick="doVerify()">
+          Verify Document
+        </button>
+
+        <div class="result-panel" id="verifyResult">
+          <div class="result-title" id="verifyResultTitle"></div>
+          <div id="verifyResultBody"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span></span>Verification Checks</div>
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <div class="step-title">Integrity Check (Person 2)</div>
+            <div class="step-desc">SHA-256 of uploaded PDF is compared against the hash stored in the signature file. If they differ, the document was tampered.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <div class="step-title">Authenticity Check (Person 1)</div>
+            <div class="step-desc">ECDSA verification uses the public key to confirm the signature was created by the correct private key holder.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <div class="step-title">Final Verdict</div>
+            <div class="step-desc">Both checks must pass for a document to be considered Valid. Either failure gives a clear rejection reason.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════ -->
+  <!-- PAGE: KEY GENERATION                  -->
+  <!-- ══════════════════════════════════════ -->
+  <div class="page" id="page-keygen">
+    <div class="section-header">
+      <h2>Key Management</h2>
+      <p>Generate your ECDSA P-256 key pair. Keep the private key secret.</p>
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title"><span></span>Generate New Key Pair</div>
+        <p style="font-size:.85rem;color:var(--muted);margin-bottom:1.25rem;line-height:1.6">
+          This generates a fresh ECDSA P-256 key pair and saves it to the <code style="background:var(--surface);padding:1px 5px;border-radius:4px;font-family:var(--mono);font-size:.8rem">keys/</code> folder on the server.
+          The private key is used to sign PDFs. The public key is embedded in every signature file.
+        </p>
+        <button class="btn btn-primary" onclick="doKeygen()">
+          Generate ECDSA Key Pair
+        </button>
+        <div class="result-panel info" id="keygenResult" style="margin-top:1rem">
+          <div class="result-title info" id="keygenResultTitle"></div>
+          <div id="keygenResultBody"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span></span>Key Facts</div>
+        <div class="step">
+          <div class="step-num">✓</div>
+          <div class="step-body">
+            <div class="step-title">Algorithm: ECDSA P-256</div>
+            <div class="step-desc">NIST P-256 curve. 256-bit key gives same security as RSA-3072 with far smaller key size.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">✓</div>
+          <div class="step-body">
+            <div class="step-title">Private Key — Secret</div>
+            <div class="step-desc">Saved as <code style="font-family:var(--mono);font-size:.78rem">ecdsa_private.pem</code>. Never share this. Used only for signing.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">✓</div>
+          <div class="step-body">
+            <div class="step-title">Public Key — Shareable</div>
+            <div class="step-desc">Embedded in every signature JSON. Anyone can use it to verify your signatures.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">✓</div>
+          <div class="step-body">
+            <div class="step-title">Format: PEM (PKCS#8)</div>
+            <div class="step-desc">Industry-standard format used by TLS, SSH, JWT, and most crypto libraries.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════ -->
+  <!-- PAGE: HISTORY                         -->
+  <!-- ══════════════════════════════════════ -->
+  <div class="page" id="page-history">
+    <div class="section-header">
+      <h2>Activity History</h2>
+      <p>Every sign and verify action is logged by Person 4's database module.</p>
+    </div>
+    <div class="full-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+        <div class="card-title" style="margin:0"><span></span>Recent Actions</div>
+        <button class="btn btn-secondary" style="width:auto;padding:6px 16px;font-size:.8rem" onclick="loadHistory()">
+          Refresh
+        </button>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>File</th>
+              <th>Action</th>
+              <th>Algorithm</th>
+              <th>Result</th>
+              <th>Hash (short)</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:2rem">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ─────────────────────────────────────────────
+// PAGE NAVIGATION
+// ─────────────────────────────────────────────
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'history') loadHistory();
+  loadStats();
+}
+
+// ─────────────────────────────────────────────
+// FILE UPLOAD HELPERS
+// ─────────────────────────────────────────────
+function showFileName(inputId, labelId) {
+  const f = document.getElementById(inputId).files[0];
+  const el = document.getElementById(labelId);
+  if (f) { el.textContent = f.name; el.style.display = 'block'; }
+}
+function handleDrop(e, inputId, labelId) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag');
+  const dt = e.dataTransfer;
+  if (dt.files.length) {
+    document.getElementById(inputId).files = dt.files;
+    showFileName(inputId, labelId);
+  }
+}
+
+// ─────────────────────────────────────────────
+// STATS
+// ─────────────────────────────────────────────
+async function loadStats() {
+  try {
+    const r = await fetch('/api/stats');
+    const d = await r.json();
+    if (d.status === 'success') {
+      document.getElementById('st-total').textContent    = d.stats.total;
+      document.getElementById('st-signed').textContent   = d.stats.signed;
+      document.getElementById('st-verified').textContent = d.stats.verified;
+      document.getElementById('st-tampered').textContent = d.stats.tampered;
+    }
+  } catch(e) {}
+}
+
+// ─────────────────────────────────────────────
+// KEY GENERATION
+// ─────────────────────────────────────────────
+async function doKeygen() {
+  const panel = document.getElementById('keygenResult');
+  const title = document.getElementById('keygenResultTitle');
+  const body  = document.getElementById('keygenResultBody');
+
+  panel.style.display = 'block';
+  panel.className = 'result-panel info';
+  title.className = 'result-title info';
+  title.innerHTML = '<span class="loader"></span> Generating ECDSA keys...';
+  body.innerHTML  = '';
+
+  const r = await fetch('/api/keygen', { method: 'POST' });
+  const d = await r.json();
+
+  if (d.status === 'success') {
+    title.innerHTML = '🔑 Key pair generated successfully';
+    body.innerHTML = `
+      <div class="result-row"><label>Algorithm</label><value>ECDSA P-256</value></div>
+      <div class="result-row"><label>Private key</label><value>${d.private_key_saved}</value></div>
+      <div class="result-row"><label>Public key</label><value>${d.public_key_saved}</value></div>
+      <div class="result-row"><label>Preview</label><value style="font-size:.7rem;word-break:break-all">${d.public_key_preview}</value></div>
+    `;
+    loadStats();
+  } else {
+    panel.className = 'result-panel invalid';
+    title.className = 'result-title invalid';
+    title.innerHTML = '✗ Error: ' + d.message;
+  }
+}
+
+// ─────────────────────────────────────────────
+// SIGN
+// ─────────────────────────────────────────────
+async function doSign() {
+  const file = document.getElementById('signFile').files[0];
+  if (!file) { alert('Please select a PDF to sign.'); return; }
+
+  // Animate steps
+  ['stp1','stp2','stp3','stp4'].forEach(id => {
+    document.getElementById(id).classList.remove('done');
+  });
+
+  const panel = document.getElementById('signResult');
+  const title = document.getElementById('signResultTitle');
+  const body  = document.getElementById('signResultBody');
+  panel.style.display = 'block';
+  panel.className = 'result-panel info';
+  title.className = 'result-title info';
+  title.innerHTML = '<span class="loader"></span> Signing document...';
+  body.innerHTML  = '';
+
+  // Animate steps one by one
+  const steps = ['stp1','stp2','stp3','stp4'];
+  let i = 0;
+  const stepAnim = setInterval(() => {
+    if (i < steps.length) document.getElementById(steps[i++]).classList.add('done');
+    else clearInterval(stepAnim);
+  }, 400);
+
+  const fd = new FormData();
+  fd.append('file', file);
+  const r = await fetch('/api/sign', { method: 'POST', body: fd });
+  const d = await r.json();
+
+  clearInterval(stepAnim);
+  steps.forEach(id => document.getElementById(id).classList.add('done'));
+
+  if (d.status === 'success') {
+    title.innerHTML = '✓ Document signed successfully';
+    body.innerHTML = `
+      <div class="result-row"><label>File</label><value>${d.filename}</value></div>
+      <div class="result-row"><label>SHA-256 hash</label><value>${d.hash_short}</value></div>
+      <div class="result-row"><label>Signature size</label><value>${d.signature_size} bytes</value></div>
+      <div class="result-row"><label>Signature file</label><value>${d.signature_file}</value></div>
+    `;
+    loadStats();
+  } else {
+    panel.className = 'result-panel invalid';
+    title.className = 'result-title invalid';
+    title.innerHTML = '✗ ' + d.message;
+  }
+}
+
+// ─────────────────────────────────────────────
+// VERIFY
+// ─────────────────────────────────────────────
+async function doVerify() {
+  const pdfFile = document.getElementById('verifyFile').files[0];
+  const sigFile = document.getElementById('verifySig').files[0];
+  if (!pdfFile || !sigFile) { alert('Please upload both the PDF and its signature file.'); return; }
+
+  const panel = document.getElementById('verifyResult');
+  const title = document.getElementById('verifyResultTitle');
+  const body  = document.getElementById('verifyResultBody');
+  panel.style.display = 'block';
+  panel.className = 'result-panel info';
+  title.className = 'result-title info';
+  title.innerHTML = '<span class="loader"></span> Verifying...';
+  body.innerHTML  = '';
+
+  const fd = new FormData();
+  fd.append('file', pdfFile);
+  fd.append('sig',  sigFile);
+  const r = await fetch('/api/verify', { method: 'POST', body: fd });
+  const d = await r.json();
+
+  if (d.status === 'success') {
+    const icons = { valid: '✓', tampered: '⚠', invalid: '✗' };
+    const cls   = d.result;
+    panel.className = `result-panel ${cls}`;
+    title.className = `result-title ${cls}`;
+    title.innerHTML = `${icons[cls]} ${d.message}`;
+
+    const intPill = d.integrity    ? '<span class="pill pill-green">PASS</span>' : '<span class="pill pill-red">FAIL</span>';
+    const authPill= d.authenticity ? '<span class="pill pill-green">PASS</span>' : '<span class="pill pill-red">FAIL</span>';
+
+    body.innerHTML = `
+      <div class="result-row"><label>Integrity check (SHA-256)</label><value>${intPill}</value></div>
+      <div class="result-row"><label>Authenticity (ECDSA)</label><value>${authPill}</value></div>
+      <div class="result-row"><label>Original hash</label><value>${d.original_hash}</value></div>
+      <div class="result-row"><label>Current hash</label><value>${d.current_hash}</value></div>
+      <div class="result-row"><label>Hashes match</label><value>${d.hashes_match ? '✓ Yes' : '✗ No'}</value></div>
+    `;
+    loadStats();
+  } else {
+    panel.className = 'result-panel invalid';
+    title.className = 'result-title invalid';
+    title.innerHTML = '✗ ' + d.message;
+  }
+}
+
+// ─────────────────────────────────────────────
+// HISTORY
+// ─────────────────────────────────────────────
+async function loadHistory() {
+  const tbody = document.getElementById('historyBody');
+  tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:2rem"><span class="loader"></span> Loading...</td></tr>';
+
+  const r = await fetch('/api/history');
+  const d = await r.json();
+
+  if (!d.history.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:2rem">No actions yet. Sign a document to get started.</td></tr>';
+    return;
+  }
+
+  const resultPills = {
+    success:  '<span class="pill pill-green">success</span>',
+    valid:    '<span class="pill pill-green">valid</span>',
+    invalid:  '<span class="pill pill-red">invalid</span>',
+    tampered: '<span class="pill pill-amber">tampered</span>',
+  };
+
+  tbody.innerHTML = d.history.map(row => `
+    <tr>
+      <td style="color:var(--muted)">${row.id}</td>
+      <td>${row.filename}</td>
+      <td style="color:var(--accent)">${row.action}</td>
+      <td>${row.algorithm}</td>
+      <td>${resultPills[row.result] || row.result}</td>
+      <td style="color:var(--muted)">${row.hash_sha256 ? row.hash_sha256.slice(0,16)+'…' : '—'}</td>
+      <td style="color:var(--muted)">${row.timestamp}</td>
+    </tr>
+  `).join('');
+}
+
+// Init
+loadStats();
+</script>
+</body>
+</html>
